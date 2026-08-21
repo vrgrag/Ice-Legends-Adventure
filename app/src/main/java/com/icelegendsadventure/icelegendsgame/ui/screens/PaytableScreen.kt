@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.icelegendsadventure.icelegendsgame.GameStore
+import com.icelegendsadventure.icelegendsgame.slot.BONUS_WILDS
 import com.icelegendsadventure.icelegendsgame.slot.JackpotTier
 import com.icelegendsadventure.icelegendsgame.slot.SlotEngine
 import com.icelegendsadventure.icelegendsgame.slot.SlotSymbol
@@ -60,6 +61,17 @@ fun PaytableScreen(store: GameStore, back: () -> Unit) {
                             PayCell("3x", symbol.pay3 * lineBet)
                             PayCell("4x", symbol.pay4 * lineBet)
                             PayCell("5x", symbol.pay5 * lineBet)
+                        }
+                    }
+                }
+                item {
+                    FrostPanel(gold = true, modifier = Modifier.padding(bottom = 8.dp)) {
+                        Column {
+                            Text("Bonus Wheel", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Land $BONUS_WILDS or more Jokers anywhere to open the Ice Wheel.", color = Color.White)
+                            Text("4 or more Jokers upgrade it to the Emerald Wheel.", color = Color.White)
+                            Text("The wheel prize multiplies your total bet, up to x250.", color = Ice)
                         }
                     }
                 }

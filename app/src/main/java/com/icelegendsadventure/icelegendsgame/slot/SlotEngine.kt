@@ -58,7 +58,15 @@ data class SpinResult(
 ) {
     val winningCells: Set<Cell>
         get() = lineWins.flatMap { it.cells }.toSet()
+
+    val wildCount: Int
+        get() = grid.sumOf { reel -> reel.count { it == SlotSymbol.WILD } }
+
+    val bonusTriggered: Boolean
+        get() = wildCount >= BONUS_WILDS
 }
+
+const val BONUS_WILDS = 3
 
 class SlotEngine(private val rng: Random = Random.Default) {
     fun strip(reel: Int): List<SlotSymbol> = STRIPS[reel]

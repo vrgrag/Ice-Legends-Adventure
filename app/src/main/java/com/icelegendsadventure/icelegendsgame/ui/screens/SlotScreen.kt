@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.icelegendsadventure.icelegendsgame.AssetBitmaps
 import com.icelegendsadventure.icelegendsgame.GameStore
 import com.icelegendsadventure.icelegendsgame.audio.Sfx
+import com.icelegendsadventure.icelegendsgame.slot.BONUS_WILDS
 import com.icelegendsadventure.icelegendsgame.slot.Cell
 import com.icelegendsadventure.icelegendsgame.slot.JackpotTier
 import com.icelegendsadventure.icelegendsgame.slot.SlotEngine
@@ -78,6 +79,9 @@ import com.icelegendsadventure.icelegendsgame.ui.Routes
 import com.icelegendsadventure.icelegendsgame.ui.components.AssetImage
 import com.icelegendsadventure.icelegendsgame.ui.components.BalancePill
 import com.icelegendsadventure.icelegendsgame.ui.components.BetStepper
+import com.icelegendsadventure.icelegendsgame.ui.components.BonusRequest
+import com.icelegendsadventure.icelegendsgame.ui.components.BonusTeaser
+import com.icelegendsadventure.icelegendsgame.ui.components.BonusWheelOverlay
 import com.icelegendsadventure.icelegendsgame.ui.components.FeatureTracker
 import com.icelegendsadventure.icelegendsgame.ui.components.JackpotStrip
 import com.icelegendsadventure.icelegendsgame.ui.components.PillButton
@@ -117,6 +121,8 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
     var lastJackpot by remember { mutableStateOf(JackpotTier.NONE) }
     var wins by remember { mutableStateOf(setOf<Cell>()) }
     var celebration by remember { mutableStateOf<WinEvent?>(null) }
+    var bonus by remember { mutableStateOf<BonusRequest?>(null) }
+    var bonusTeaser by remember { mutableIntStateOf(0) }
     var board by remember { mutableStateOf(engine.spin(store.bet).grid) }
 
     LaunchedEffect(Unit) {
@@ -181,6 +187,15 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                     }
                     else -> sfx.coin()
                 }
+            }
+            if (result.bonusTriggered) {
+                sfx.alert()
+                if (store.hapticOn) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                bonusTeaser = result.wildCount
+                delay(1000)
+                bonusTeaser = 0
+                bonus = BonusRequest(System.nanoTime(), result.wildCount)
+                return@launch
             }
             if (autoLeft > 0) {
                 autoLeft -= 1
@@ -279,6 +294,14 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                             }
                         }
                     }
+                    if (bonusTeaser > 0) {
+                        BonusTeaser(
+                            bonusTeaser,
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -290,9 +313,9 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                 ) {
                     FeatureTracker(
                         asset = "sliced/head_joker.png",
-                        title = "JOKER WILD",
+                        title = "BONUS WHEEL",
                         count = wildCount,
-                        target = 5,
+                        target = BONUS_WILDS,
                         modifier = Modifier.weight(1f),
                     )
                     FeatureTracker(
@@ -323,6 +346,34 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                 )
             }
         }
+        BonusWheelOverlay(
+            request = bonus,
+            bet = store.bet,
+            sfx = sfx,
+            haptic = store.hapticOn,
+            onCollect = { payout, multiplier ->
+                bonus = null
+                store.credit(payout)
+                lastWin += payout
+                celebration = WinEvent(
+                    id = System.nanoTime(),
+                    amount = payout,
+                    tier = when {
+                        multiplier >= 50 -> WinTier.JACKPOT
+                        multiplier >= 15 -> WinTier.MEGA
+                        else -> WinTier.BIG
+                    },
+                    title = "BONUS x$multiplier",
+                )
+                if (autoLeft > 0) {
+                    autoLeft -= 1
+                    if (autoLeft > 0) scope.launch {
+                        delay(1200)
+                        spinOnce()
+                    }
+                }
+            },
+        )
         WinCelebration(celebration) { celebration = null }
     }
 }
