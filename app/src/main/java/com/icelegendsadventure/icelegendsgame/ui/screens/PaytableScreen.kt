@@ -21,11 +21,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.icelegendsadventure.icelegendsgame.GameStore
+import com.icelegendsadventure.icelegendsgame.slot.BONUS_FISH
 import com.icelegendsadventure.icelegendsgame.slot.BONUS_WILDS
 import com.icelegendsadventure.icelegendsgame.slot.JackpotTier
 import com.icelegendsadventure.icelegendsgame.slot.SlotEngine
 import com.icelegendsadventure.icelegendsgame.slot.SlotSymbol
 import com.icelegendsadventure.icelegendsgame.ui.components.AssetImage
+import com.icelegendsadventure.icelegendsgame.ui.components.FISHING_FLOOR
 import com.icelegendsadventure.icelegendsgame.ui.components.FrostPanel
 import com.icelegendsadventure.icelegendsgame.ui.components.SceneBackdrop
 import com.icelegendsadventure.icelegendsgame.ui.components.ScreenHeader
@@ -72,6 +74,18 @@ fun PaytableScreen(store: GameStore, back: () -> Unit) {
                             Text("Land $BONUS_WILDS or more Jokers anywhere to open the Ice Wheel.", color = Color.White)
                             Text("4 or more Jokers upgrade it to the Emerald Wheel.", color = Color.White)
                             Text("The wheel prize multiplies your total bet, up to x250.", color = Ice)
+                        }
+                    }
+                }
+                item {
+                    FrostPanel(gold = true, modifier = Modifier.padding(bottom = 8.dp)) {
+                        Column {
+                            Text("Ice Fishing", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Land $BONUS_FISH or more Gold Fish anywhere to cast a line.", color = Color.White)
+                            Text("Hold anywhere on the screen to reel in — the multiplier keeps climbing.", color = Color.White)
+                            Text("The line snaps at a break point rolled before the cast; release before it to keep the multiplier.", color = Color.White)
+                            Text("A snapped line still pays the guaranteed x${FISHING_FLOOR.toInt()}. 4 or more Gold Fish drop the tightest break points.", color = Ice)
                         }
                     }
                 }

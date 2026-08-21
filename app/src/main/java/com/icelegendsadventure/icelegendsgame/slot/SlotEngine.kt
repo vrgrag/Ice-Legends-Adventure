@@ -62,11 +62,18 @@ data class SpinResult(
     val wildCount: Int
         get() = grid.sumOf { reel -> reel.count { it == SlotSymbol.WILD } }
 
+    val fishCount: Int
+        get() = grid.sumOf { reel -> reel.count { it == SlotSymbol.FISH_GOLD } }
+
     val bonusTriggered: Boolean
         get() = wildCount >= BONUS_WILDS
+
+    val fishingTriggered: Boolean
+        get() = fishCount >= BONUS_FISH
 }
 
 const val BONUS_WILDS = 3
+const val BONUS_FISH = 3
 
 class SlotEngine(private val rng: Random = Random.Default) {
     fun strip(reel: Int): List<SlotSymbol> = STRIPS[reel]
@@ -191,7 +198,7 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.WILD, SlotSymbol.BAR, SlotSymbol.CHERRY, SlotSymbol.HOURGLASS,
                 SlotSymbol.BANANA, SlotSymbol.FISH_ICE, SlotSymbol.RING, SlotSymbol.CANDY_HEART,
                 SlotSymbol.LOLLIPOP, SlotSymbol.GEM_BLUE, SlotSymbol.CHALICE, SlotSymbol.WATERMELON,
-                SlotSymbol.BELLS, SlotSymbol.CHERRY, SlotSymbol.FISH_GOLD, SlotSymbol.CROWN,
+                SlotSymbol.BELLS, SlotSymbol.CHERRY, SlotSymbol.WATERMELON, SlotSymbol.CROWN,
                 SlotSymbol.BANANA, SlotSymbol.BAR, SlotSymbol.WILD, SlotSymbol.CANDY_HEART,
                 SlotSymbol.GEM_RED, SlotSymbol.FISH_ICE, SlotSymbol.WATERMELON, SlotSymbol.CHERRY,
             ),
@@ -203,7 +210,7 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.CANDY_HEART, SlotSymbol.GEM_RED, SlotSymbol.CHERRY, SlotSymbol.CHALICE,
                 SlotSymbol.WILD, SlotSymbol.BANANA, SlotSymbol.BELLS, SlotSymbol.FISH_ICE,
                 SlotSymbol.LOLLIPOP, SlotSymbol.CROWN, SlotSymbol.WATERMELON, SlotSymbol.BAR,
-                SlotSymbol.CHERRY, SlotSymbol.CANDY_HEART, SlotSymbol.GEM_BLUE, SlotSymbol.FISH_GOLD,
+                SlotSymbol.CHERRY, SlotSymbol.CANDY_HEART, SlotSymbol.GEM_BLUE, SlotSymbol.LOLLIPOP,
             ),
         )
     }

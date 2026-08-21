@@ -16,6 +16,22 @@ class SlotEngineTest {
     }
 
     @Test
+    fun fishingStaysRarerThanTheWheel() {
+        val engine = SlotEngine(Random(20260821))
+        val spins = 200_000
+        var wheel = 0
+        var fishing = 0
+        repeat(spins) {
+            val result = engine.spin(100)
+            if (result.bonusTriggered) wheel += 1
+            if (result.fishingTriggered) fishing += 1
+        }
+        val rate = fishing.toDouble() / spins
+        assertTrue("fishing rate was $rate", rate in 0.015..0.04)
+        assertTrue("fishing $fishing should be rarer than wheel $wheel", fishing < wheel)
+    }
+
+    @Test
     fun jackpotScalesWithBet() {
         assertEquals(2000, JackpotTier.MINI.amount(100))
         assertEquals(80_000, JackpotTier.GRAND.amount(80))

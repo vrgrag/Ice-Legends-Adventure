@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import com.icelegendsadventure.icelegendsgame.AssetBitmaps
 import com.icelegendsadventure.icelegendsgame.GameStore
 import com.icelegendsadventure.icelegendsgame.audio.Sfx
+import com.icelegendsadventure.icelegendsgame.slot.BONUS_FISH
 import com.icelegendsadventure.icelegendsgame.slot.BONUS_WILDS
 import com.icelegendsadventure.icelegendsgame.slot.Cell
 import com.icelegendsadventure.icelegendsgame.slot.JackpotTier
@@ -83,6 +84,10 @@ import com.icelegendsadventure.icelegendsgame.ui.components.BonusRequest
 import com.icelegendsadventure.icelegendsgame.ui.components.BonusTeaser
 import com.icelegendsadventure.icelegendsgame.ui.components.BonusWheelOverlay
 import com.icelegendsadventure.icelegendsgame.ui.components.FeatureTracker
+import com.icelegendsadventure.icelegendsgame.ui.components.FishingBonusOverlay
+import com.icelegendsadventure.icelegendsgame.ui.components.FishingRequest
+import com.icelegendsadventure.icelegendsgame.ui.components.FishingTeaser
+import com.icelegendsadventure.icelegendsgame.ui.components.fishingMultiplierLabel
 import com.icelegendsadventure.icelegendsgame.ui.components.JackpotStrip
 import com.icelegendsadventure.icelegendsgame.ui.components.PillButton
 import com.icelegendsadventure.icelegendsgame.ui.components.PillTone
@@ -123,6 +128,9 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
     var celebration by remember { mutableStateOf<WinEvent?>(null) }
     var bonus by remember { mutableStateOf<BonusRequest?>(null) }
     var bonusTeaser by remember { mutableIntStateOf(0) }
+    var fishing by remember { mutableStateOf<FishingRequest?>(null) }
+    var fishingTeaser by remember { mutableIntStateOf(0) }
+    var queuedFish by remember { mutableIntStateOf(0) }
     var board by remember { mutableStateOf(engine.spin(store.bet).grid) }
 
     LaunchedEffect(Unit) {
@@ -191,10 +199,20 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
             if (result.bonusTriggered) {
                 sfx.alert()
                 if (store.hapticOn) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                queuedFish = if (result.fishingTriggered) result.fishCount else 0
                 bonusTeaser = result.wildCount
                 delay(1000)
                 bonusTeaser = 0
                 bonus = BonusRequest(System.nanoTime(), result.wildCount)
+                return@launch
+            }
+            if (result.fishingTriggered) {
+                sfx.alert()
+                if (store.hapticOn) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                fishingTeaser = result.fishCount
+                delay(1000)
+                fishingTeaser = 0
+                fishing = FishingRequest(System.nanoTime(), result.fishCount)
                 return@launch
             }
             if (autoLeft > 0) {
@@ -207,8 +225,19 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
         }
     }
 
+    fun resumeAutoplay() {
+        if (autoLeft <= 0) return
+        autoLeft -= 1
+        if (autoLeft > 0) {
+            scope.launch {
+                delay(1200)
+                spinOnce()
+            }
+        }
+    }
+
     val wildCount = board.sumOf { column -> column.count { it == SlotSymbol.WILD } }
-    val crownCount = board.sumOf { column -> column.count { it == SlotSymbol.CROWN } }
+    val goldFishCount = board.sumOf { column -> column.count { it == SlotSymbol.FISH_GOLD } }
     val winPulse = rememberInfinitePulse(760)
 
     Box(Modifier.fillMaxSize()) {
@@ -302,6 +331,14 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                                 .padding(top = 10.dp),
                         )
                     }
+                    if (fishingTeaser > 0) {
+                        FishingTeaser(
+                            fishingTeaser,
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 10.dp),
+                        )
+                    }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -319,10 +356,10 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                         modifier = Modifier.weight(1f),
                     )
                     FeatureTracker(
-                        asset = "sliced/crown.png",
-                        title = "CROWN BONUS",
-                        count = crownCount,
-                        target = 3,
+                        asset = "sliced/fish_gold.png",
+                        title = "ICE FISHING",
+                        count = goldFishCount,
+                        target = BONUS_FISH,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -365,13 +402,38 @@ fun SlotScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> U
                     },
                     title = "BONUS x$multiplier",
                 )
-                if (autoLeft > 0) {
-                    autoLeft -= 1
-                    if (autoLeft > 0) scope.launch {
-                        delay(1200)
-                        spinOnce()
-                    }
+                if (queuedFish >= BONUS_FISH) {
+                    fishing = FishingRequest(System.nanoTime(), queuedFish)
+                    queuedFish = 0
+                } else {
+                    resumeAutoplay()
                 }
+            },
+        )
+        FishingBonusOverlay(
+            request = fishing,
+            bet = store.bet,
+            sfx = sfx,
+            haptic = store.hapticOn,
+            onCollect = { payout, multiplier, caught ->
+                fishing = null
+                store.credit(payout)
+                lastWin += payout
+                celebration = WinEvent(
+                    id = System.nanoTime(),
+                    amount = payout,
+                    tier = when {
+                        multiplier >= 50f -> WinTier.JACKPOT
+                        multiplier >= 15f -> WinTier.MEGA
+                        else -> WinTier.BIG
+                    },
+                    title = if (caught) {
+                        "CATCH ${fishingMultiplierLabel(multiplier)}"
+                    } else {
+                        "SAFE ${fishingMultiplierLabel(multiplier)}"
+                    },
+                )
+                resumeAutoplay()
             },
         )
         WinCelebration(celebration) { celebration = null }
