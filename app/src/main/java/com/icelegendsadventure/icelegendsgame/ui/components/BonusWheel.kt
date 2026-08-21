@@ -7,6 +7,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -306,13 +308,13 @@ private fun WheelFace(
                 .graphicsLayer { rotationZ = rotation },
         ) {
             AssetImage(tier.asset, Modifier.fillMaxSize())
-            val labelRadius = size.value * 0.31f
+            val labelRadius = size.value * 0.315f
+            val chip = (size.value * 0.158f).dp
             prizes.forEachIndexed { index, multiplier ->
                 val angle = index * SEGMENT_ANGLE + SEGMENT_ANGLE / 2f
                 val radians = Math.toRadians(angle.toDouble())
-                Text(
-                    "x$multiplier",
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .align(Alignment.Center)
                         .offset {
                             IntOffset(
@@ -320,13 +322,27 @@ private fun WheelFace(
                                 (-labelRadius * cos(radians).toFloat() * density).roundToInt(),
                             )
                         }
-                        .graphicsLayer { rotationZ = angle },
-                    color = Color(0xFF0A1526),
-                    fontWeight = FontWeight.Black,
-                    fontSize = (size.value * 0.078f).sp,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                        .size(chip)
+                        .graphicsLayer { rotationZ = -rotation }
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xF41B2A45), Color(0xF4070D18)),
+                            ),
+                        )
+                        .border(1.6.dp, tier.accent.copy(alpha = 0.85f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        "x$multiplier",
+                        color = Gold,
+                        fontWeight = FontWeight.Black,
+                        fontSize = (size.value * 0.048f).sp,
+                        letterSpacing = 0.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
             }
         }
 

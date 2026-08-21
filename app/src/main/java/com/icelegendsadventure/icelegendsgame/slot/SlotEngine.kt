@@ -163,7 +163,7 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.HOURGLASS, SlotSymbol.CHERRY, SlotSymbol.LOLLIPOP, SlotSymbol.RING,
                 SlotSymbol.BANANA, SlotSymbol.FISH_ICE, SlotSymbol.BELLS, SlotSymbol.CHALICE,
                 SlotSymbol.CHERRY, SlotSymbol.WATERMELON, SlotSymbol.CANDY_HEART, SlotSymbol.CROWN,
-                SlotSymbol.BANANA, SlotSymbol.GEM_BLUE, SlotSymbol.LOLLIPOP, SlotSymbol.FISH_GOLD,
+                SlotSymbol.WILD, SlotSymbol.GEM_BLUE, SlotSymbol.LOLLIPOP, SlotSymbol.FISH_GOLD,
             ),
             listOf(
                 SlotSymbol.BANANA, SlotSymbol.CHERRY, SlotSymbol.LOLLIPOP, SlotSymbol.WATERMELON,
@@ -172,7 +172,7 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.FISH_ICE, SlotSymbol.HOURGLASS, SlotSymbol.WATERMELON, SlotSymbol.CANDY_HEART,
                 SlotSymbol.GEM_BLUE, SlotSymbol.RING, SlotSymbol.CHERRY, SlotSymbol.LOLLIPOP,
                 SlotSymbol.CHALICE, SlotSymbol.BANANA, SlotSymbol.FISH_GOLD, SlotSymbol.BELLS,
-                SlotSymbol.CROWN, SlotSymbol.WATERMELON, SlotSymbol.CANDY_HEART, SlotSymbol.GEM_RED,
+                SlotSymbol.CROWN, SlotSymbol.WILD, SlotSymbol.CANDY_HEART, SlotSymbol.GEM_RED,
                 SlotSymbol.CHERRY, SlotSymbol.BAR, SlotSymbol.LOLLIPOP, SlotSymbol.FISH_ICE,
             ),
             listOf(
@@ -182,7 +182,7 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.BANANA, SlotSymbol.FISH_GOLD, SlotSymbol.RING, SlotSymbol.LOLLIPOP,
                 SlotSymbol.WATERMELON, SlotSymbol.CANDY_HEART, SlotSymbol.CHALICE, SlotSymbol.GEM_RED,
                 SlotSymbol.BELLS, SlotSymbol.CHERRY, SlotSymbol.CROWN, SlotSymbol.BANANA,
-                SlotSymbol.FISH_ICE, SlotSymbol.LOLLIPOP, SlotSymbol.BAR, SlotSymbol.WATERMELON,
+                SlotSymbol.FISH_ICE, SlotSymbol.WILD, SlotSymbol.BAR, SlotSymbol.WATERMELON,
                 SlotSymbol.GEM_BLUE, SlotSymbol.CANDY_HEART, SlotSymbol.FISH_GOLD, SlotSymbol.CHERRY,
             ),
             listOf(
@@ -192,12 +192,12 @@ class SlotEngine(private val rng: Random = Random.Default) {
                 SlotSymbol.BANANA, SlotSymbol.FISH_ICE, SlotSymbol.RING, SlotSymbol.CANDY_HEART,
                 SlotSymbol.LOLLIPOP, SlotSymbol.GEM_BLUE, SlotSymbol.CHALICE, SlotSymbol.WATERMELON,
                 SlotSymbol.BELLS, SlotSymbol.CHERRY, SlotSymbol.FISH_GOLD, SlotSymbol.CROWN,
-                SlotSymbol.BANANA, SlotSymbol.BAR, SlotSymbol.LOLLIPOP, SlotSymbol.CANDY_HEART,
+                SlotSymbol.BANANA, SlotSymbol.BAR, SlotSymbol.WILD, SlotSymbol.CANDY_HEART,
                 SlotSymbol.GEM_RED, SlotSymbol.FISH_ICE, SlotSymbol.WATERMELON, SlotSymbol.CHERRY,
             ),
             listOf(
                 SlotSymbol.BANANA, SlotSymbol.WATERMELON, SlotSymbol.CHERRY, SlotSymbol.CANDY_HEART,
-                SlotSymbol.LOLLIPOP, SlotSymbol.FISH_ICE, SlotSymbol.BELLS, SlotSymbol.GEM_BLUE,
+                SlotSymbol.WILD, SlotSymbol.FISH_ICE, SlotSymbol.BELLS, SlotSymbol.GEM_BLUE,
                 SlotSymbol.CHERRY, SlotSymbol.BAR, SlotSymbol.BANANA, SlotSymbol.FISH_GOLD,
                 SlotSymbol.HOURGLASS, SlotSymbol.LOLLIPOP, SlotSymbol.WATERMELON, SlotSymbol.RING,
                 SlotSymbol.CANDY_HEART, SlotSymbol.GEM_RED, SlotSymbol.CHERRY, SlotSymbol.CHALICE,

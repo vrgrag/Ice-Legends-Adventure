@@ -3,8 +3,18 @@ package com.icelegendsadventure.icelegendsgame.slot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class SlotEngineTest {
+    @Test
+    fun bonusWheelTriggersRegularly() {
+        val engine = SlotEngine(Random(20260821))
+        val spins = 200_000
+        val hits = (1..spins).count { engine.spin(100).bonusTriggered }
+        val rate = hits.toDouble() / spins
+        assertTrue("bonus rate was $rate", rate in 0.03..0.08)
+    }
+
     @Test
     fun jackpotScalesWithBet() {
         assertEquals(2000, JackpotTier.MINI.amount(100))
