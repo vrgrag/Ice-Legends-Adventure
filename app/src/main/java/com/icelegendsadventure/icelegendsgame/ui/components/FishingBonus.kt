@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -106,7 +107,77 @@ private fun rollBreakPoint(fish: Int): Float {
 
 private enum class FishPhase { READY, REELING, CAUGHT, SNAPPED }
 
-private class Bubble(val x: Float, val radius: Float, val speed: Float, val phase: Float, val drift: Float)
+private const val TAU = 6.2831855f
+
+/**
+ * Looping motion reuses a single 0..1 driver, so every speed multiplier has to be a whole
+ * number. Fractional ones make the whole scene jump when the driver wraps back to zero.
+ */
+private class Bubble(val x: Float, val radius: Float, val speed: Int, val phase: Float, val drift: Float)
+
+private class Star(val x: Float, val y: Float, val radius: Float, val twinkle: Int, val phase: Float)
+
+private class Flake(val x: Float, val radius: Float, val speed: Int, val phase: Float, val drift: Float)
+
+private class Swimmer(val depth: Float, val size: Float, val speed: Int, val phase: Float, val toRight: Boolean)
+
+private class Curtain(
+    val base: Float,
+    val amp: Float,
+    val waves: Float,
+    val thickness: Float,
+    val drift: Int,
+    val tint: Color,
+)
+
+/** Hairline cracks around the hole as [startX, startY, spanX, spanY] relative to hole and slab. */
+private val CRACKS = listOf(
+    floatArrayOf(-1.15f, 0.10f, -0.55f, 0.30f),
+    floatArrayOf(-1.05f, 0.55f, -0.75f, -0.20f),
+    floatArrayOf(1.10f, 0.20f, 0.70f, 0.35f),
+    floatArrayOf(1.20f, 0.62f, 0.50f, -0.25f),
+    floatArrayOf(-0.30f, 0.85f, -0.40f, 0.28f),
+    floatArrayOf(0.45f, 0.88f, 0.60f, 0.22f),
+)
+
+/** Peaks are fractions of the sky height, spread evenly from the left edge to the right. */
+private val FAR_RIDGE = floatArrayOf(0.30f, 0.15f, 0.28f, 0.09f, 0.26f, 0.13f, 0.33f, 0.11f, 0.24f, 0.17f, 0.29f)
+private val NEAR_RIDGE = floatArrayOf(0.14f, 0.08f, 0.17f, 0.06f, 0.13f, 0.05f, 0.16f, 0.07f, 0.12f, 0.09f, 0.14f)
+
+private class SceneDecor {
+    val stars = List(48) {
+        Star(
+            x = Random.nextFloat(),
+            y = Random.nextFloat(),
+            radius = 0.8f + Random.nextFloat() * 1.7f,
+            twinkle = 1 + Random.nextInt(3),
+            phase = Random.nextFloat() * TAU,
+        )
+    }
+    val flakes = List(40) {
+        Flake(
+            x = Random.nextFloat(),
+            radius = 1f + Random.nextFloat() * 2.3f,
+            speed = 1 + Random.nextInt(2),
+            phase = Random.nextFloat(),
+            drift = 6f + Random.nextFloat() * 18f,
+        )
+    }
+    val swimmers = List(4) {
+        Swimmer(
+            depth = 0.22f + Random.nextFloat() * 0.68f,
+            size = 9f + Random.nextFloat() * 15f,
+            speed = 1 + Random.nextInt(2),
+            phase = Random.nextFloat(),
+            toRight = Random.nextBoolean(),
+        )
+    }
+    val curtains = listOf(
+        Curtain(0.42f, 0.055f, 0.8f, 0.24f, 1, Color(0xFF8A6BE8)),
+        Curtain(0.30f, 0.085f, 1.1f, 0.38f, 1, Color(0xFF3BE38A)),
+        Curtain(0.19f, 0.065f, 1.7f, 0.28f, 2, Color(0xFF49D6E8)),
+    )
+}
 
 fun fishingMultiplierLabel(value: Float): String {
     val pattern = if (value >= 100f || value % 1f == 0f) "x%.0f" else "x%.2f"
@@ -146,7 +217,7 @@ fun FishingBonusOverlay(
             Bubble(
                 x = Random.nextFloat(),
                 radius = 1.6f + Random.nextFloat() * 4.4f,
-                speed = 0.6f + Random.nextFloat() * 0.9f,
+                speed = 1 + Random.nextInt(2),
                 phase = Random.nextFloat(),
                 drift = 3f + Random.nextFloat() * 9f,
             )
@@ -189,7 +260,7 @@ fun FishingBonusOverlay(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF0B2340), Color(0xFF01060E))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF080D26), Color(0xFF01060E))))
             .pointerInput(request.id) {
                 detectTapGestures(
                     onPress = {
@@ -288,6 +359,173 @@ private fun tensionColor(climb: Float): Color = when {
     else -> Color(0xFFFF6B4A)
 }
 
+private fun DrawScope.drawRidge(profile: FloatArray, sky: Float, horizon: Float, color: Color) {
+    val path = Path().apply {
+        moveTo(0f, horizon)
+        profile.forEachIndexed { index, peak ->
+            lineTo(index / (profile.size - 1f) * size.width, horizon - peak * sky)
+        }
+        lineTo(size.width, horizon)
+        close()
+    }
+    drawPath(path, color)
+}
+
+private fun DrawScope.drawNightSky(horizon: Float, decor: SceneDecor, flow: Float, glow: Float) {
+    if (horizon <= 0f) return
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color(0xFF080D26),
+            0.5f to Color(0xFF102A52),
+            1f to Color(0xFF275F82),
+            startY = 0f,
+            endY = horizon,
+        ),
+        size = Size(size.width, horizon),
+    )
+
+    for (star in decor.stars) {
+        val twinkle = 0.35f + 0.65f * (0.5f + 0.5f * sin(flow * TAU * star.twinkle + star.phase))
+        drawCircle(
+            color = Color.White.copy(alpha = 0.6f * twinkle * (1f - star.y * 0.55f)),
+            radius = star.radius,
+            center = Offset(star.x * size.width, star.y * horizon * 0.8f),
+        )
+    }
+
+    val moon = Offset(size.width * 0.72f, horizon * 0.27f)
+    val moonRadius = horizon * 0.08f
+    drawCircle(
+        brush = Brush.radialGradient(
+            listOf(Color(0xFFCFE8FF).copy(alpha = 0.26f), Color.Transparent),
+            center = moon,
+            radius = moonRadius * 4.6f,
+        ),
+        radius = moonRadius * 4.6f,
+        center = moon,
+    )
+    drawCircle(Color(0xFFEDF5FF), radius = moonRadius, center = moon)
+    drawCircle(
+        Color(0xFFC5D9EE).copy(alpha = 0.7f),
+        radius = moonRadius * 0.24f,
+        center = Offset(moon.x - moonRadius * 0.3f, moon.y - moonRadius * 0.18f),
+    )
+    drawCircle(
+        Color(0xFFC5D9EE).copy(alpha = 0.5f),
+        radius = moonRadius * 0.15f,
+        center = Offset(moon.x + moonRadius * 0.28f, moon.y + moonRadius * 0.3f),
+    )
+
+    for (curtain in decor.curtains) {
+        val drift = flow * TAU * curtain.drift
+        val path = Path()
+        val steps = 28
+        for (step in 0..steps) {
+            val t = step / steps.toFloat()
+            val y = horizon * (curtain.base + sin(drift + t * TAU * curtain.waves) * curtain.amp)
+            if (step == 0) path.moveTo(0f, y) else path.lineTo(t * size.width, y)
+        }
+        for (step in steps downTo 0) {
+            val t = step / steps.toFloat()
+            val y = horizon *
+                (curtain.base + sin(drift + t * TAU * curtain.waves) * curtain.amp + curtain.thickness)
+            path.lineTo(t * size.width, y)
+        }
+        path.close()
+        drawPath(
+            path,
+            brush = Brush.verticalGradient(
+                0f to curtain.tint.copy(alpha = 0.40f * glow),
+                0.5f to curtain.tint.copy(alpha = 0.16f * glow),
+                1f to Color.Transparent,
+                startY = horizon * (curtain.base - curtain.amp),
+                endY = horizon * (curtain.base + curtain.amp + curtain.thickness),
+            ),
+        )
+    }
+
+    drawRidge(FAR_RIDGE, horizon, horizon, Color(0xFF1E3D62))
+    drawRidge(NEAR_RIDGE, horizon, horizon, Color(0xFF122642))
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, Color(0xFF9FC6E6).copy(alpha = 0.22f)),
+            startY = horizon * 0.82f,
+            endY = horizon,
+        ),
+        topLeft = Offset(0f, horizon * 0.82f),
+        size = Size(size.width, horizon * 0.18f),
+    )
+
+    for (flake in decor.flakes) {
+        val fall = (flow * flake.speed + flake.phase) % 1f
+        drawCircle(
+            color = Color.White.copy(alpha = 0.5f * (1f - fall * 0.45f)),
+            radius = flake.radius,
+            center = Offset(
+                flake.x * size.width + sin(fall * TAU * 2f) * flake.drift,
+                fall * horizon,
+            ),
+        )
+    }
+}
+
+private fun DrawScope.drawDeepWater(horizon: Float, decor: SceneDecor, flow: Float) {
+    val depth = size.height - horizon
+    if (depth <= 0f) return
+
+    drawRect(
+        brush = Brush.verticalGradient(
+            0f to Color(0xFF1B5580),
+            0.4f to Color(0xFF0B2745),
+            1f to Color(0xFF030C18),
+            startY = horizon,
+            endY = size.height,
+        ),
+        topLeft = Offset(0f, horizon),
+        size = Size(size.width, depth),
+    )
+
+    for (swimmer in decor.swimmers) {
+        val travel = (flow * swimmer.speed + swimmer.phase) % 1f
+        val span = size.width + swimmer.size * 6f
+        val x = if (swimmer.toRight) travel * span - swimmer.size * 3f else span * (1f - travel) - swimmer.size * 3f
+        val y = horizon + depth * swimmer.depth + sin(travel * TAU * 2f) * swimmer.size * 0.4f
+        val heading = if (swimmer.toRight) 1f else -1f
+        val tint = Color(0xFF071B31).copy(alpha = 0.5f)
+        drawOval(
+            tint,
+            topLeft = Offset(x - swimmer.size, y - swimmer.size * 0.4f),
+            size = Size(swimmer.size * 2f, swimmer.size * 0.8f),
+        )
+        val tail = Path().apply {
+            moveTo(x - heading * swimmer.size * 0.9f, y)
+            lineTo(x - heading * swimmer.size * 1.7f, y - swimmer.size * 0.52f)
+            lineTo(x - heading * swimmer.size * 1.7f, y + swimmer.size * 0.52f)
+            close()
+        }
+        drawPath(tail, tint)
+    }
+
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Ice.copy(alpha = 0.20f), Color.Transparent),
+            startY = horizon,
+            endY = horizon + depth * 0.22f,
+        ),
+        topLeft = Offset(0f, horizon),
+        size = Size(size.width, depth * 0.22f),
+    )
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(Color.Transparent, Color(0xFF01060E).copy(alpha = 0.85f)),
+            startY = horizon + depth * 0.6f,
+            endY = size.height,
+        ),
+        topLeft = Offset(0f, horizon + depth * 0.6f),
+        size = Size(size.width, depth * 0.4f),
+    )
+}
+
 @Composable
 private fun IceHole(
     modifier: Modifier,
@@ -299,6 +537,7 @@ private fun IceHole(
     pulse: Float,
     bubbles: List<Bubble>,
 ) {
+    val decor = remember { SceneDecor() }
     BoxWithConstraints(modifier.clipToBounds()) {
         val height = maxHeight
         val width = maxWidth
@@ -325,17 +564,8 @@ private fun IceHole(
             val holeRPx = holeRadius.toPx()
             val slab = 22.dp.toPx()
 
-            drawRect(
-                brush = Brush.verticalGradient(
-                    0f to Color(0xFF17436F),
-                    0.45f to Color(0xFF0B2745),
-                    1f to Color(0xFF04101F),
-                    startY = icePx,
-                    endY = size.height,
-                ),
-                topLeft = Offset(0f, icePx),
-                size = Size(size.width, size.height - icePx),
-            )
+            drawNightSky(icePx - slab, decor, flow, 0.7f + 0.3f * pulse)
+            drawDeepWater(icePx, decor, flow)
 
             val shaft = Path().apply {
                 moveTo(holeXPx - holeRPx * 0.8f, icePx)
@@ -349,7 +579,7 @@ private fun IceHole(
             for (bubble in bubbles) {
                 val travel = ((flow * bubble.speed + bubble.phase) % 1f)
                 val y = size.height - travel * (size.height - icePx)
-                val x = bubble.x * size.width + sin(travel * 12f) * bubble.drift
+                val x = bubble.x * size.width + sin(travel * TAU * 2f) * bubble.drift
                 drawCircle(
                     color = Color.White.copy(alpha = 0.16f * (1f - travel)),
                     radius = bubble.radius,
@@ -368,20 +598,39 @@ private fun IceHole(
                 size = Size(size.width, slab * 0.42f),
             )
 
+            for (crack in CRACKS) {
+                val start = Offset(holeXPx + holeRPx * crack[0], icePx - slab * 0.1f + slab * crack[1])
+                drawLine(
+                    color = Color(0xFF9FC6E6).copy(alpha = 0.5f),
+                    start = start,
+                    end = Offset(start.x + holeRPx * crack[2], start.y + slab * crack[3]),
+                    strokeWidth = 1.2.dp.toPx(),
+                )
+            }
+
             drawOval(
                 color = Color(0xFF06182C),
                 topLeft = Offset(holeXPx - holeRPx, icePx - slab * 0.9f),
                 size = Size(holeRPx * 2f, slab * 1.5f),
             )
             drawOval(
-                color = Color.White.copy(alpha = 0.6f),
+                brush = Brush.verticalGradient(
+                    listOf(Ice.copy(alpha = 0.55f), Color.Transparent),
+                    startY = icePx - slab * 0.9f,
+                    endY = icePx + slab * 0.6f,
+                ),
+                topLeft = Offset(holeXPx - holeRPx, icePx - slab * 0.9f),
+                size = Size(holeRPx * 2f, slab * 1.5f),
+            )
+            drawOval(
+                color = Color.White.copy(alpha = 0.75f),
                 topLeft = Offset(holeXPx - holeRPx, icePx - slab * 0.9f),
                 size = Size(holeRPx * 2f, slab * 1.5f),
                 style = Stroke(width = 2.dp.toPx()),
             )
 
             val tension = tensionColor(climb)
-            val sway = if (phase == FishPhase.REELING) sin(flow * 90f) * (1.5f + 5f * climb) else 0f
+            val sway = if (phase == FishPhase.REELING) sin(flow * TAU * 14f) * (1.5f + 5f * climb) else 0f
             val rodX = rodTipX.toPx()
             val rodY = rodTipY.toPx()
             val entryX = holeXPx + sway
@@ -458,7 +707,7 @@ private fun IceHole(
                     rotationZ = when (phase) {
                         FishPhase.SNAPPED -> 40f * settle
                         FishPhase.CAUGHT -> -18f * settle
-                        else -> sin(flow * 26f) * (4f + 8f * climb)
+                        else -> sin(flow * TAU * 4f) * (4f + 8f * climb)
                     }
                 },
         )
