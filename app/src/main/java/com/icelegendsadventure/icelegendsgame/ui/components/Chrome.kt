@@ -153,6 +153,7 @@ fun ScreenHeader(
     title: String,
     back: () -> Unit,
     modifier: Modifier = Modifier,
+    light: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -160,7 +161,7 @@ fun ScreenHeader(
         Spacer(Modifier.width(10.dp))
         Text(
             title.uppercase(),
-            color = Color.White,
+            color = if (light) Color(0xFF111111) else Color.White,
             fontSize = 20.sp,
             fontWeight = FontWeight.Black,
             letterSpacing = 1.4.sp,

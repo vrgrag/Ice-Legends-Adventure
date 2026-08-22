@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1064094798324",
+    "project_id": "ice-legends-adventure",
+    "storage_bucket": "ice-legends-adventure.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1064094798324:android:2c39ca8677efcffb5569a1",
+        "android_client_info": {
+          "package_name": "com.icelegendsadventure.icelegendsgame"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCSYztn_yvm1ibx5qhUghVi_wb6FtcTmSE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

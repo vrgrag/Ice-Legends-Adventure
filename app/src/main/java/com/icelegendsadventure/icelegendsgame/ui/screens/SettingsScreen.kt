@@ -2,6 +2,7 @@ package com.icelegendsadventure.icelegendsgame.ui.screens
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,14 +28,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.icelegendsadventure.icelegendsgame.GameStore
 import com.icelegendsadventure.icelegendsgame.audio.Sfx
+import com.icelegendsadventure.icelegendsgame.ui.Routes
 import com.icelegendsadventure.icelegendsgame.ui.components.AssetImage
 import com.icelegendsadventure.icelegendsgame.ui.components.FrostPanel
 import com.icelegendsadventure.icelegendsgame.ui.components.SceneBackdrop
 import com.icelegendsadventure.icelegendsgame.ui.components.ScreenHeader
+import com.icelegendsadventure.icelegendsgame.ui.screens.WebPages
 import com.icelegendsadventure.icelegendsgame.ui.theme.Gold
+import com.icelegendsadventure.icelegendsgame.ui.theme.Ice
 
 @Composable
-fun SettingsScreen(store: GameStore, sfx: Sfx, back: () -> Unit) {
+fun SettingsScreen(store: GameStore, sfx: Sfx, open: (String) -> Unit, back: () -> Unit) {
     SceneBackdrop(store.backgroundAsset) {
         Column(
             Modifier
@@ -75,6 +79,19 @@ fun SettingsScreen(store: GameStore, sfx: Sfx, back: () -> Unit) {
                     )
                 }
             }
+            Spacer(Modifier.height(16.dp))
+            FrostPanel {
+                Column {
+                    LegalLink("Privacy Policy", "How we handle your data") {
+                        sfx.click()
+                        open("${Routes.WEB}/${WebPages.PRIVACY}")
+                    }
+                    LegalLink("Support", "Help, contact, and FAQs") {
+                        sfx.click()
+                        open("${Routes.WEB}/${WebPages.SUPPORT}")
+                    }
+                }
+            }
             Spacer(Modifier.weight(1f))
             FrostPanel {
                 Text(
@@ -86,6 +103,19 @@ fun SettingsScreen(store: GameStore, sfx: Sfx, back: () -> Unit) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LegalLink(title: String, subtitle: String, onClick: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+    ) {
+        Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = Ice.copy(alpha = 0.85f), fontSize = 13.sp)
     }
 }
 
