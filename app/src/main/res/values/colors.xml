@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark tone sampled from icon2 corners for adaptive-icon background and splash -->
     <color name="launch_bg">#1E1E1C</color>
     <color name="splash_color">@color/launch_bg</color>
     <color name="rime_ember">#E85A1A</color>
