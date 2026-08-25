@@ -3,8 +3,10 @@ package com.icelegendsadventure.icelegendsgame.rime
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.icelegendsadventure.icelegendsgame.rime.face.RimeStillFace
@@ -59,6 +61,11 @@ class RimeStillActivity : ComponentActivity() {
         return true
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
     private fun hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 28) {
             window.attributes = window.attributes.apply {
@@ -67,7 +74,11 @@ class RimeStillActivity : ComponentActivity() {
             }
         }
         window.setDecorFitsSystemWindows(false)
-        window.decorView.windowInsetsController?.hide(WindowInsets.Type.systemBars())
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
     }
 
     companion object {

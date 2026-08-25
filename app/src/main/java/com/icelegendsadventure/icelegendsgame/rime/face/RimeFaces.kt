@@ -84,9 +84,9 @@ internal class RimeStillFace(
         if (bmp != null) drawCropped(c, bmp)
         else c.drawColor(ABYSS)
         val wide = width > height
-        val bw = if (wide) width * 0.28f else width * 0.56f
-        val bh = if (wide) height * 0.092f else height * 0.058f
-        val top = if (wide) height * 0.80f else height * 0.845f
+        val bw = if (wide) width * 0.34f else width * 0.62f
+        val bh = if (wide) height * 0.12f else height * 0.068f
+        val top = if (wide) height * 0.845f else height * 0.845f
         retryRect.set((width - bw) / 2f, top, (width + bw) / 2f, top + bh)
         drawPill(c, retryRect, if (busy) "..." else "Retry", filled = true)
     }
@@ -121,12 +121,22 @@ internal class RimeAskFace(
         if (bmp != null) drawCropped(c, bmp)
         else c.drawColor(ABYSS)
         val wide = width > height
-        val bw = if (wide) width * 0.28f else width * 0.54f
-        val bh = if (wide) height * 0.072f else height * 0.052f
-        val gap = if (wide) height * 0.016f else height * 0.012f
-        val acceptTop = if (wide) height * 0.79f else height * 0.825f
-        acceptRect.set((width - bw) / 2f, acceptTop, (width + bw) / 2f, acceptTop + bh)
-        skipRect.set((width - bw) / 2f, acceptRect.bottom + gap, (width + bw) / 2f, acceptRect.bottom + gap + bh)
+        if (wide) {
+            val bw = width * 0.22f
+            val bh = height * 0.12f
+            val gap = width * 0.028f
+            val top = height * 0.845f
+            val left = (width - bw * 2f - gap) / 2f
+            acceptRect.set(left, top, left + bw, top + bh)
+            skipRect.set(left + bw + gap, top, left + bw + gap + bw, top + bh)
+        } else {
+            val bw = width * 0.62f
+            val bh = height * 0.064f
+            val gap = height * 0.014f
+            val acceptTop = height * 0.825f
+            acceptRect.set((width - bw) / 2f, acceptTop, (width + bw) / 2f, acceptTop + bh)
+            skipRect.set((width - bw) / 2f, acceptRect.bottom + gap, (width + bw) / 2f, acceptRect.bottom + gap + bh)
+        }
         drawPill(c, acceptRect, "Accept", filled = true)
         drawPill(c, skipRect, "Skip", filled = false)
     }

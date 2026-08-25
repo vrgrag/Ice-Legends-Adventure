@@ -12,8 +12,10 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
-import android.view.WindowInsets
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.widget.ProgressBar
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -265,10 +267,15 @@ class RimePaneActivity : ComponentActivity() {
             }
         }
 
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            noteLandingReturn(url)
+        }
+
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             loadFailed = false
             if (url != BLANK) deepestHop = url
             if (::pan.isInitialized) pan.wipe()
+            noteLandingReturn(url)
             maybeShowStartHopVeil(url)
         }
 
@@ -281,6 +288,7 @@ class RimePaneActivity : ComponentActivity() {
             chainSettled = true
             lastFinishAt = SystemClock.elapsedRealtime()
             pinLandingPane()
+            noteLandingReturn(url)
             CookieManager.getInstance().flush()
             injectFrostSheet()
             injectPanSheet()
@@ -451,7 +459,11 @@ class RimePaneActivity : ComponentActivity() {
     }
 
     private fun hideSystemBars() {
-        window.decorView.windowInsetsController?.hide(WindowInsets.Type.systemBars())
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
         if (::container.isInitialized && (!::pan.isInitialized || !pan.imeActive)) {
             container.requestApplyInsets()
         }
@@ -540,6 +552,12 @@ class RimePaneActivity : ComponentActivity() {
      * Only CSS variables and known safe-area wrappers are touched.
      * Never html / body / #app / #root.
      */
+    private fun noteLandingReturn(url: String) {
+        val home = landingUrl ?: return
+        if (url.isEmpty() || url == BLANK) return
+        if (samePane(url, home)) hopSpent = false
+    }
+
     private fun maybeShowStartHopVeil(url: String) {
         if (hopSpent || url.isEmpty() || url == BLANK) return
         val home = landingUrl ?: return
