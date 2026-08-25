@@ -8,10 +8,13 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
+import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.ProgressBar
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -53,6 +56,9 @@ class RimePaneActivity : ComponentActivity() {
     private var rendererRecoveries = 0
     private var loadFailed = false
     private var chainSettled = false
+    private var hopSpent = false
+    private var lastFinishAt = 0L
+    private var hopVeil: FrameLayout? = null
 
     @Volatile private var resumed = false
     @Volatile private var leftForOffline = false
@@ -75,6 +81,7 @@ class RimePaneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setDecorFitsSystemWindows(false)
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         allowCutoutArea()
         hideSystemBars()
 
@@ -166,6 +173,7 @@ class RimePaneActivity : ComponentActivity() {
         RimeRelay.detach()
         RimeRelay.shellAlive = false
         runCatching {
+            hideHopVeil()
             web.stopLoading()
             container.removeView(web)
             web.destroy()
@@ -240,6 +248,7 @@ class RimePaneActivity : ComponentActivity() {
             val target = req.url?.toString() ?: return false
             val scheme = target.substringBefore(':').lowercase()
             if (req.isForMainFrame && req.hasGesture()) chainSettled = true
+            if (req.isForMainFrame) maybeShowStartHopVeil(target)
             return when {
                 scheme in WEB_SCHEMES -> {
                     if (req.isForMainFrame) deepestHop = target
@@ -260,6 +269,7 @@ class RimePaneActivity : ComponentActivity() {
             loadFailed = false
             if (url != BLANK) deepestHop = url
             if (::pan.isInitialized) pan.wipe()
+            maybeShowStartHopVeil(url)
         }
 
         override fun onPageFinished(view: WebView, url: String) {
@@ -269,10 +279,12 @@ class RimePaneActivity : ComponentActivity() {
             settledUrl = url
             deepestHop = url
             chainSettled = true
+            lastFinishAt = SystemClock.elapsedRealtime()
             pinLandingPane()
             CookieManager.getInstance().flush()
             injectFrostSheet()
             injectPanSheet()
+            hideHopVeil()
         }
 
         override fun onReceivedError(view: WebView, req: WebResourceRequest, err: WebResourceError) {
@@ -293,6 +305,7 @@ class RimePaneActivity : ComponentActivity() {
                 return
             }
             if (code in NETWORK_ERRORS || !link.hasAnyAdapter()) {
+                hideHopVeil()
                 view.stopLoading()
                 view.loadUrl(BLANK)
                 goOffline("main-frame network error $code")
@@ -405,6 +418,7 @@ class RimePaneActivity : ComponentActivity() {
             return
         }
         leftForOffline = true
+        hideHopVeil()
         info("offline ($why)")
         val resumeAt = settledUrl ?: web.url
         runCatching {
@@ -438,7 +452,9 @@ class RimePaneActivity : ComponentActivity() {
 
     private fun hideSystemBars() {
         window.decorView.windowInsetsController?.hide(WindowInsets.Type.systemBars())
-        if (::container.isInitialized) container.requestApplyInsets()
+        if (::container.isInitialized && (!::pan.isInitialized || !pan.imeActive)) {
+            container.requestApplyInsets()
+        }
     }
 
     private fun retreatTowardLanding() {
@@ -518,17 +534,100 @@ class RimePaneActivity : ComponentActivity() {
     }
 
     /**
-     * Unique frost inset sheet. Sets CSS variables only.
-     * Never zeroes padding/margin on html, body or #app.
+     * Cutout is already padded on the native shell. Pages that also
+     * honour env(safe-area-inset-*) grow a second top band and a sticky
+     * header then covers the lobby buttons — including while scrolling.
+     * Only CSS variables and known safe-area wrappers are touched.
+     * Never html / body / #app / #root.
      */
+    private fun maybeShowStartHopVeil(url: String) {
+        if (hopSpent || url.isEmpty() || url == BLANK) return
+        val home = landingUrl ?: return
+        if (samePane(url, home)) return
+        if (SystemClock.elapsedRealtime() - lastFinishAt < 700L) return
+        hopSpent = true
+        showHopVeil()
+    }
+
+    private fun showHopVeil() {
+        if (hopVeil != null || !::container.isInitialized) return
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isClickable = true
+        }
+        val spin = ProgressBar(this).apply { isIndeterminate = true }
+        frame.addView(
+            spin,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
+        )
+        container.addView(
+            frame,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        hopVeil = frame
+    }
+
+    private fun hideHopVeil() {
+        hopVeil?.let { runCatching { container.removeView(it) } }
+        hopVeil = null
+    }
+
     private fun injectFrostSheet() {
         val js = """
         (function(){
           if(window.__rmFrostBound) return; window.__rmFrostBound=1;
-          var sheet=document.createElement('style');
-          sheet.setAttribute('data-rm','frost');
-          sheet.textContent=':root{--rm-inset-t:env(safe-area-inset-top,0px);--rm-inset-r:env(safe-area-inset-right,0px);--rm-inset-b:env(safe-area-inset-bottom,0px);--rm-inset-l:env(safe-area-inset-left,0px);}header,[role="banner"],.app-header,.navbar,.top-bar{padding-top:max(var(--rm-inset-t),env(safe-area-inset-top,0px));}';
-          (document.head||document.documentElement).appendChild(sheet);
+          var ID='rm-frost';
+          var CSS=':root{' +
+            '--rm-inset-t:0px;--rm-inset-r:0px;--rm-inset-b:0px;--rm-inset-l:0px;' +
+            '--safe-area-inset-top:0px!important;--safe-area-inset-right:0px!important;' +
+            '--safe-area-inset-bottom:0px!important;--safe-area-inset-left:0px!important;' +
+            '--sat:0px!important;--sar:0px!important;--sab:0px!important;--sal:0px!important;' +
+            '--safe-top:0px!important;--safe-bottom:0px!important;' +
+            '--safe-left:0px!important;--safe-right:0px!important;' +
+          '}' +
+          '.gameview-mobile-header,.app-header,.js-safe-top{' +
+            'padding-top:0!important;margin-top:0!important;' +
+          '}';
+          function paint(){
+            var head=document.head||document.documentElement; if(!head) return;
+            var meta=document.querySelector('meta[name="viewport"]');
+            if(!meta){
+              meta=document.createElement('meta');
+              meta.setAttribute('name','viewport');
+              meta.setAttribute('content','width=device-width, initial-scale=1, viewport-fit=contain');
+              head.appendChild(meta);
+            }else if(!/viewport-fit\s*=\s*contain/i.test(meta.getAttribute('content')||'')){
+              var c=(meta.getAttribute('content')||'').replace(/,?\s*viewport-fit\s*=\s*\w+/ig,'').trim();
+              meta.setAttribute('content', c+(c?', ':'')+'viewport-fit=contain');
+            }
+            var sheet=document.getElementById(ID);
+            if(!sheet){
+              sheet=document.createElement('style');
+              sheet.id=ID;
+              sheet.setAttribute('data-rm','frost');
+              head.appendChild(sheet);
+            }
+            if(sheet.textContent!==CSS) sheet.textContent=CSS;
+            if(head.lastElementChild!==sheet) head.appendChild(sheet);
+          }
+          paint();
+          ['pushState','replaceState'].forEach(function(fn){
+            var orig=history[fn];
+            history[fn]=function(){
+              var out=orig.apply(this,arguments);
+              setTimeout(paint,80);
+              setTimeout(paint,400);
+              return out;
+            };
+          });
+          window.addEventListener('popstate', function(){ setTimeout(paint,80); });
         })();
         """.trimIndent()
         runCatching { web.evaluateJavascript(js, null) }

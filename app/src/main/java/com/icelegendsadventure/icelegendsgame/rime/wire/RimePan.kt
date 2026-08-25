@@ -2,18 +2,23 @@ package com.icelegendsadventure.icelegendsgame.rime.wire
 
 import android.graphics.Rect
 import android.view.View
+import android.view.ViewTreeObserver
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
 /**
  * Landscape-safe keyboard pan. Slides the WebView; never shrinks it.
  * IME insets are often 0 on immersive windows — visible frame + animation fill the gap.
+ *
+ * Size of the WebView stays locked while the IME is up. Competing resize +
+ * translation is what made landscape forms jitter on focus.
  */
 internal class RimePan(private val host: View) {
 
@@ -30,21 +35,18 @@ internal class RimePan(private val host: View) {
         web?.evaluateJavascript("window.__rmKbPing&&window.__rmKbPing();", null)
     }
 
+    private val globalWatch = ViewTreeObserver.OnGlobalLayoutListener {
+        if (riding) return@OnGlobalLayoutListener
+        adopt(measuredKb(ViewCompat.getRootWindowInsets(host)))
+    }
+
+    val imeActive: Boolean
+        get() = riding || kb > 0
+
     fun install() {
         ViewCompat.setOnApplyWindowInsetsListener(host) { view, insets ->
-            val raw = insets.toWindowInsets()?.displayCutout
-            val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(
-                maxOf(cut.left, raw?.safeInsetLeft ?: 0),
-                maxOf(cut.top, raw?.safeInsetTop ?: 0),
-                maxOf(cut.right, raw?.safeInsetRight ?: 0),
-                maxOf(cut.bottom, raw?.safeInsetBottom ?: 0),
-            )
-            if (!riding) {
-                settle(measuredKb(insets))
-                slide(smooth = kb > 0)
-                if (kb > 0) ask(160L)
-            }
+            padCutout(view, insets)
+            if (!riding) adopt(measuredKb(insets))
             stripIme(insets)
         }
         ViewCompat.setWindowInsetsAnimationCallback(
@@ -70,7 +72,7 @@ internal class RimePan(private val host: View) {
                 ): WindowInsetsCompat {
                     if (riding) {
                         rise(measuredKb(insets))
-                        slide(smooth = false)
+                        slide()
                     }
                     return insets
                 }
@@ -79,20 +81,12 @@ internal class RimePan(private val host: View) {
                     if (animation.typeMask and WindowInsetsCompat.Type.ime() == 0) return
                     riding = false
                     declared = 0
-                    ViewCompat.requestApplyInsets(host)
-                    if (kb > 0) ask(160L) else slide(smooth = false)
+                    adopt(measuredKb(ViewCompat.getRootWindowInsets(host)))
+                    if (kb > 0) ask(120L) else slide()
                 }
             },
         )
-        host.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            if (riding) return@addOnLayoutChangeListener
-            val next = measuredKb(ViewCompat.getRootWindowInsets(host))
-            if (next != kb) {
-                settle(next)
-                slide(smooth = false)
-                if (kb > 0) ask(90L)
-            }
-        }
+        host.viewTreeObserver.addOnGlobalLayoutListener(globalWatch)
         ViewCompat.requestApplyInsets(host)
     }
 
@@ -108,13 +102,16 @@ internal class RimePan(private val host: View) {
         fieldTop = -1f
         fieldBottom = -1f
         framed = false
-        slide(smooth = false)
+        slide()
     }
 
     fun afterTurn() {
         wipe()
         settled = 0
-        if (kb > 0) ask(160L)
+        kb = 0
+        web?.translationY = 0f
+        ViewCompat.requestApplyInsets(host)
+        if (measuredKb(ViewCompat.getRootWindowInsets(host)) > 0) ask(160L)
     }
 
     val sheet: String = SCRIPT
@@ -122,6 +119,18 @@ internal class RimePan(private val host: View) {
     private fun ask(delay: Long) {
         host.removeCallbacks(ping)
         host.postDelayed(ping, delay)
+    }
+
+    private fun adopt(height: Int) {
+        if (height == kb) {
+            if (height > 0) slide()
+            return
+        }
+        val slack = (8f * host.resources.displayMetrics.density).toInt()
+        if (kb > 0 && height > 0 && abs(height - kb) < slack) return
+        settle(height)
+        slide()
+        if (kb > 0) ask(80L)
     }
 
     private fun settle(height: Int) {
@@ -144,6 +153,23 @@ internal class RimePan(private val host: View) {
         return if (gap >= floor) gap else 0
     }
 
+    private fun padCutout(view: View, insets: WindowInsetsCompat) {
+        if (imeActive) return
+        val raw = insets.toWindowInsets()?.displayCutout
+        val cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout())
+        val left = maxOf(cut.left, raw?.safeInsetLeft ?: 0)
+        val top = maxOf(cut.top, raw?.safeInsetTop ?: 0)
+        val right = maxOf(cut.right, raw?.safeInsetRight ?: 0)
+        val bottom = maxOf(cut.bottom, raw?.safeInsetBottom ?: 0)
+        if (
+            view.paddingLeft == left &&
+            view.paddingTop == top &&
+            view.paddingRight == right &&
+            view.paddingBottom == bottom
+        ) return
+        view.setPadding(left, top, right, bottom)
+    }
+
     private fun stripIme(insets: WindowInsetsCompat): WindowInsetsCompat =
         runCatching {
             WindowInsetsCompat.Builder(insets)
@@ -152,15 +178,12 @@ internal class RimePan(private val host: View) {
                 .build()
         }.getOrDefault(insets)
 
-    private fun slide(smooth: Boolean) {
+    private fun slide() {
         val view = web ?: return
         val target = -shift(view)
+        if (abs(view.translationY - target) < 0.5f) return
         view.animate().cancel()
-        if (smooth && view.translationY != target) {
-            view.animate().translationY(target).setDuration(140L).start()
-        } else {
-            view.translationY = target
-        }
+        view.translationY = target
     }
 
     private fun shift(view: View): Float {
@@ -184,10 +207,16 @@ internal class RimePan(private val host: View) {
         fun mark(frame: Boolean, top: Double, bottom: Double) {
             val view = web ?: return
             view.post {
+                val nextTop = top.toFloat()
+                val nextBot = bottom.toFloat()
+                val same =
+                    framed == frame &&
+                        abs(fieldTop - nextTop) < 2f &&
+                        abs(fieldBottom - nextBot) < 2f
                 framed = frame
-                fieldTop = top.toFloat()
-                fieldBottom = bottom.toFloat()
-                if (kb > 0) slide(smooth = !riding)
+                fieldTop = nextTop
+                fieldBottom = nextBot
+                if (kb > 0 && !same) slide()
             }
         }
     }
@@ -197,6 +226,13 @@ internal class RimePan(private val host: View) {
         private val SCRIPT = """
         (function(){
           if(window.__rmKbHook) return; window.__rmKbHook=1;
+          var meta=document.querySelector('meta[name=viewport]');
+          if(meta){
+            var content=meta.getAttribute('content')||'';
+            if(content.indexOf('interactive-widget')<0){
+              meta.setAttribute('content', content + (content?',':'') + 'interactive-widget=overlays-content');
+            }
+          }
           var SKIP={checkbox:1,radio:1,button:1,submit:1,reset:1,file:1,range:1,hidden:1};
           function isField(node){
             if(!node) return false;
@@ -237,18 +273,18 @@ internal class RimePan(private val host: View) {
           function pulse(){
             var spot=locate();
             if(!spot) return;
-            var port=window.visualViewport;
-            var shift=port?port.offsetTop:0;
-            var zoom=(port&&port.scale)?port.scale:1;
-            var px=(window.devicePixelRatio||1)*zoom;
-            try{ RmFocus.mark(spot.framed,(spot.top-shift)*px,(spot.bot-shift+10)*px); }catch(err){}
+            var px=window.devicePixelRatio||1;
+            try{ RmFocus.mark(spot.framed,spot.top*px,(spot.bot+10)*px); }catch(err){}
           }
           window.__rmKbPing=pulse;
           function bindDoc(doc){
             try{
               if(!doc||doc.__rmKbDoc) return;
               doc.__rmKbDoc=1;
-              doc.addEventListener('focusin', function(){ pulse(); setTimeout(pulse,200); }, true);
+              doc.addEventListener('focusin', function(ev){
+                if(!isField(ev.target)) return;
+                pulse();
+              }, true);
             }catch(err){}
           }
           bindDoc(document);

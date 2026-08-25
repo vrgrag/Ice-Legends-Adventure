@@ -84,9 +84,9 @@ internal class RimeStillFace(
         if (bmp != null) drawCropped(c, bmp)
         else c.drawColor(ABYSS)
         val wide = width > height
-        val bw = if (wide) width * 0.32f else width * 0.58f
-        val bh = if (wide) height * 0.138f else height * 0.068f
-        val top = if (wide) height * 0.785f else height * 0.828f
+        val bw = if (wide) width * 0.28f else width * 0.56f
+        val bh = if (wide) height * 0.092f else height * 0.058f
+        val top = if (wide) height * 0.80f else height * 0.845f
         retryRect.set((width - bw) / 2f, top, (width + bw) / 2f, top + bh)
         drawPill(c, retryRect, if (busy) "..." else "Retry", filled = true)
     }
@@ -121,10 +121,10 @@ internal class RimeAskFace(
         if (bmp != null) drawCropped(c, bmp)
         else c.drawColor(ABYSS)
         val wide = width > height
-        val bw = if (wide) width * 0.3f else width * 0.54f
-        val bh = if (wide) height * 0.078f else height * 0.056f
-        val gap = if (wide) height * 0.014f else height * 0.013f
-        val acceptTop = if (wide) height * 0.78f else height * 0.805f
+        val bw = if (wide) width * 0.28f else width * 0.54f
+        val bh = if (wide) height * 0.072f else height * 0.052f
+        val gap = if (wide) height * 0.016f else height * 0.012f
+        val acceptTop = if (wide) height * 0.79f else height * 0.825f
         acceptRect.set((width - bw) / 2f, acceptTop, (width + bw) / 2f, acceptTop + bh)
         skipRect.set((width - bw) / 2f, acceptRect.bottom + gap, (width + bw) / 2f, acceptRect.bottom + gap + bh)
         drawPill(c, acceptRect, "Accept", filled = true)
